@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ title }}</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Microsoft YaHei", sans-serif;
+            background: #f5f7fa;
+            color: #333;
+            line-height: 1.6;
+            padding: 20px;
+        }
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        .header {
+            background: linear-gradient(135deg, #1a73e8 0%, #0d47a1 100%);
+            color: white;
+            padding: 30px;
+            border-radius: 12px;
+            margin-bottom: 24px;
+            box-shadow: 0 4px 12px rgba(26, 115, 232, 0.3);
+        }
+        .header h1 {
+            font-size: 28px;
+            margin-bottom: 8px;
+        }
+        .header .meta {
+            opacity: 0.9;
+            font-size: 14px;
+        }
+        .instruction-box {
+            background: #fff3cd;
+            border: 1px solid #ffc107;
+            border-radius: 8px;
+            padding: 16px;
+            margin-bottom: 24px;
+        }
+        .instruction-box h3 {
+            color: #856404;
+            font-size: 16px;
+            margin-bottom: 8px;
+        }
+        .instruction-box p {
+            color: #856404;
+            font-size: 14px;
+        }
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+        .stat-card {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+            text-align: center;
+        }
+        .stat-card .number {
+            font-size: 36px;
+            font-weight: bold;
+            color: #1a73e8;
+        }
+        .stat-card .label {
+            color: #666;
+            font-size: 14px;
+            margin-top: 4px;
+        }
+        .stat-card.severe .number { color: #dc3545; }
+        .stat-card.moderate .number { color: #fd7e14; }
+        .stat-card.mild .number { color: #ffc107; }
+        .charts-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 24px;
+            margin-bottom: 24px;
+        }
+        @media (max-width: 900px) {
+            .charts-row { grid-template-columns: 1fr; }
+        }
+        .chart-card {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+        }
+        .chart-card h3 {
+            margin-bottom: 16px;
+            color: #333;
+            font-size: 16px;
+        }
+        .chart-container {
+            position: relative;
+            height: 280px;
+        }
+        .section {
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+            margin-bottom: 24px;
+            overflow: hidden;
+        }
+        .section-header {
+            background: #f8f9fa;
+            padding: 16px 20px;
+            border-bottom: 1px solid #e9ecef;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .section-header h2 {
+            font-size: 18px;
+            color: #333;
+        }
+        .search-box {
+            padding: 16px 20px;
+            border-bottom: 1px solid #e9ecef;
+            background: #fafbfc;
+        }
+        .search-box input {
+            width: 100%;
+            max-width: 400px;
+            padding: 10px 16px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            font-size: 14px;
+        }
+        .search-box input:focus {
+            outline: none;
+            border-color: #1a73e8;
+            box-shadow: 0 0 0 3px rgba(26,115,232,0.1);
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        thead {
+            background: #f8f9fa;
+        }
+        th {
+            padding: 12px 16px;
+            text-align: left;
+            font-weight: 600;
+            color: #555;
+            font-size: 13px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            cursor: pointer;
+            user-select: none;
+            white-space: nowrap;
+        }
+        th:hover {
+            background: #e9ecef;
+        }
+        th::after {
+            content: attr(data-sort-icon);
+            margin-left: 4px;
+            font-size: 11px;
+        }
+        td {
+            padding: 14px 16px;
+            border-top: 1px solid #f0f0f0;
+            font-size: 14px;
+        }
+        tr:hover {
+            background: #f8faff;
+        }
+        .risk-badge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+        .risk-badge.severe {
+            background: #fee2e2;
+            color: #dc3545;
+        }
+        .risk-badge.moderate {
+            background: #fff3cd;
+            color: #fd7e14;
+        }
+        .risk-badge.mild {
+            background: #fff9db;
+            color: #b8860b;
+        }
+        .expand-btn {
+            background: none;
+            border: none;
+            cursor: pointer;
+            font-size: 18px;
+            color: #1a73e8;
+            padding: 4px 8px;
+            border-radius: 4px;
+            transition: background 0.2s;
+        }
+        .expand-btn:hover {
+            background: #e8f0fe;
+        }
+        .detail-row {
+            display: none;
+            background: #f8f9fa;
+        }
+        .detail-row td {
+            padding: 20px;
+        }
+        .detail-content {
+            background: white;
+            border-radius: 8px;
+            padding: 16px;
+            border: 1px solid #e9ecef;
+        }
+        .detail-content h4 {
+            margin-bottom: 12px;
+            color: #333;
+        }
+        .detail-prescriptions {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 12px;
+        }
+        .prescription-item {
+            background: #f8f9fa;
+            padding: 12px;
+            border-radius: 6px;
+            border-left: 4px solid #1a73e8;
+        }
+        .prescription-item .dept {
+            font-weight: 600;
+            color: #1a73e8;
+            margin-bottom: 4px;
+        }
+        .prescription-item .info {
+            font-size: 13px;
+            color: #666;
+        }
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: #999;
+        }
+        .empty-state .icon {
+            font-size: 48px;
+            margin-bottom: 16px;
+        }
+        .export-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 10px 20px;
+            background: #1a73e8;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            font-size: 14px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .export-btn:hover {
+            background: #1557b0;
+        }
+        .footer {
+            text-align: center;
+            padding: 20px;
+            color: #999;
+            font-size: 13px;
+        }
+        .print-note {
+            display: none;
+        }
+        @media print {
+            .print-note { display: block; }
+            .no-print { display: none !important; }
+            body { background: white; padding: 0; }
+            .section, .chart-card, .stat-card { box-shadow: none; break-inside: avoid; }
+            th { background: #f0f0f0 !important; }
+            .detail-row { display: table-row !important; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>{{ title }}</h1>
+            <div class="meta">
+                生成时间: {{ generated_at }} | 时间窗口: {{ window_days }}天 | ATC匹配: 前{{ atc_match_len }}位
+            </div>
+        </div>
+
+        <div class="instruction-box no-print">
+            <h3>📄 导出PDF说明</h3>
+            <p>点击右上角「打印/导出PDF」按钮，或使用快捷键 Ctrl+P (Windows) / Cmd+P (Mac) 打开打印对话框，选择「另存为PDF」即可导出。</p>
+        </div>
+
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="number">{{ stats.total_risks }}</div>
+                <div class="label">风险处方总数</div>
+            </div>
+            <div class="stat-card severe">
+                <div class="number">{{ stats.by_level.severe }}</div>
+                <div class="label">重度风险</div>
+            </div>
+            <div class="stat-card moderate">
+                <div class="number">{{ stats.by_level.moderate }}</div>
+                <div class="label">中度风险</div>
+            </div>
+            <div class="stat-card mild">
+                <div class="number">{{ stats.by_level.mild }}</div>
+                <div class="label">轻度风险</div>
+            </div>
+            <div class="stat-card">
+                <div class="number">{{ stats.patients_with_risks }}</div>
+                <div class="label">涉及患者数</div>
+            </div>
+            <div class="stat-card">
+                <div class="number">{{ stats.total_patients }}</div>
+                <div class="label">检测患者总数</div>
+            </div>
+        </div>
+
+        <div class="charts-row">
+            <div class="chart-card">
+                <h3>风险等级分布</h3>
+                <div class="chart-container">
+                    <canvas id="riskPieChart"></canvas>
+                </div>
+            </div>
+            <div class="chart-card">
+                <h3>涉及科室数分布</h3>
+                <div class="chart-container">
+                    <canvas id="deptBarChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <div class="section-header">
+                <h2>风险处方明细</h2>
+                <button class="export-btn no-print" onclick="window.print()">
+                    🖨️ 打印 / 导出PDF
+                </button>
+            </div>
+            <div class="search-box no-print">
+                <input type="text" id="searchInput" placeholder="搜索患者ID、药品名称、科室..." onkeyup="filterTable()">
+            </div>
+            <div style="overflow-x:auto;">
+                <table id="resultsTable">
+                    <thead>
+                        <tr>
+                            <th style="width:50px"></th>
+                            <th data-sort="patient_id">患者ID</th>
+                            <th data-sort="drug_name">药品名称</th>
+                            <th data-sort="atc_code">ATC编码</th>
+                            <th data-sort="departments">涉及科室</th>
+                            <th data-sort="prescription_count">处方数</th>
+                            <th data-sort="overlap_days">重叠天数</th>
+                            <th data-sort="risk_level">风险等级</th>
+                            <th data-sort="detected_at">检测时间</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for result in results %}
+                        <tr>
+                            <td>
+                                <button class="expand-btn" onclick="toggleDetail({{ loop.index }})">▶</button>
+                            </td>
+                            <td>{{ result.patient_id }}</td>
+                            <td>{{ result.drug_name }}</td>
+                            <td><code>{{ result.atc_code }}</code></td>
+                            <td>{{ result.departments|join(', ') }}</td>
+                            <td>{{ result.prescription_count }}</td>
+                            <td>{{ result.overlap_days }}天</td>
+                            <td>
+                                <span class="risk-badge {{ result.risk_level }}">
+                                    {{ {'severe': '重度', 'moderate': '中度', 'mild': '轻度'}.get(result.risk_level, result.risk_level) }}
+                                </span>
+                            </td>
+                            <td>{{ result.detected_at }}</td>
+                        </tr>
+                        <tr class="detail-row" id="detail-{{ loop.index }}">
+                            <td colspan="9">
+                                <div class="detail-content">
+                                    <h4>处方详情 - {{ result.patient_id }}</h4>
+                                    <p style="margin-bottom:12px;color:#666;">
+                                        药品: <strong>{{ result.drug_name }}</strong> ({{ result.atc_code }}) |
+                                        涉及科室: {{ result.departments|join(', ') }} |
+                                        累计处方: {{ result.prescription_count }}张 |
+                                        累计医生: {{ result.doctor_count }}人 |
+                                        重叠用药: {{ result.overlap_days }}天
+                                    </p>
+                                    <div class="detail-prescriptions">
+                                        {% for rx in result.prescriptions %}
+                                        <div class="prescription-item">
+                                            <div class="dept">{{ rx.department }}</div>
+                                            <div class="info">
+                                                医生: {{ rx.doctor or '未记录' }}<br>
+                                                药品: {{ rx.drug_name }}<br>
+                                                剂量: {{ rx.quantity }}{{ rx.unit or '' }}<br>
+                                                用法: {{ rx.usage or '未记录' }}<br>
+                                                时间: {{ rx.start_date }}{% if rx.end_date %} ~ {{ rx.end_date }}{% endif %}
+                                            </div>
+                                        </div>
+                                        {% endfor %}
+                                    </div>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                        {% if not results %}
+                        <tr>
+                            <td colspan="9">
+                                <div class="empty-state">
+                                    <div class="icon">✅</div>
+                                    <p>暂无检测结果，请先执行检测</p>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endif %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="footer">
+            <p>{{ title }} | 数据仅供参考，最终解释权归使用方所有</p>
+        </div>
+    </div>
+
+    <script>
+        // 风险等级分布饼图
+        const riskCtx = document.getElementById('riskPieChart').getContext('2d');
+        new Chart(riskCtx, {
+            type: 'pie',
+            data: {
+                labels: ['重度风险', '中度风险', '轻度风险'],
+                datasets: [{
+                    data: [
+                        {{ stats.by_level.severe }},
+                        {{ stats.by_level.moderate }},
+                        {{ stats.by_level.mild }}
+                    ],
+                    backgroundColor: ['#dc3545', '#fd7e14', '#ffc107'],
+                    borderWidth: 2,
+                    borderColor: '#fff'
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        position: 'bottom',
+                        labels: { padding: 20, font: { size: 13 } }
+                    }
+                }
+            }
+        });
+
+        // 科室数分布柱状图
+        const deptCtx = document.getElementById('deptBarChart').getContext('2d');
+        const deptLabels = Object.keys({{ stats.dept_distribution | tojson }}).sort();
+        const deptData = deptLabels.map(k => {{ stats.dept_distribution | tojson }}[k]);
+        new Chart(deptCtx, {
+            type: 'bar',
+            data: {
+                labels: deptLabels.map(k => k + '个科室'),
+                datasets: [{
+                    label: '风险处方数',
+                    data: deptData,
+                    backgroundColor: '#1a73e8',
+                    borderRadius: 6
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false }
+                },
+                scales: {
+                    y: { beginAtZero: true, ticks: { stepSize: 1 } }
+                }
+            }
+        });
+
+        // 展开/收起详情
+        function toggleDetail(index) {
+            const row = document.getElementById('detail-' + index);
+            const btn = row.previousElementSibling.querySelector('.expand-btn');
+            if (row.style.display === 'table-row') {
+                row.style.display = 'none';
+                btn.textContent = '▶';
+            } else {
+                row.style.display = 'table-row';
+                btn.textContent = '▼';
+            }
+        }
+
+        // 表格搜索过滤
+        function filterTable() {
+            const input = document.getElementById('searchInput');
+            const filter = input.value.toLowerCase();
+            const table = document.getElementById('resultsTable');
+            const tr = table.getElementsByTagName('tbody')[0].getElementsByTagName('tr');
+
+            for (let i = 0; i < tr.length; i++) {
+                const row = tr[i];
+                if (row.classList.contains('detail-row')) continue;
+                let text = '';
+                const td = row.getElementsByTagName('td');
+                for (let j = 1; j < td.length - 1; j++) {
+                    text += td[j].textContent.toLowerCase() + ' ';
+                }
+                row.style.display = text.indexOf(filter) > -1 ? '' : 'none';
+            }
+        }
+
+        // 表格列排序
+        const sortState = {};
+        document.querySelectorAll('th[data-sort]').forEach(th => {
+            th.addEventListener('click', () => {
+                const key = th.dataset.sort;
+                const dir = sortState[key] = !sortState[key];
+                th.dataset.sortIcon = dir ? '↑' : '↓';
+
+                const tbody = document.querySelector('#resultsTable tbody');
+                const rows = Array.from(tbody.querySelectorAll('tr:not(.detail-row)'));
+
+                rows.sort((a, b) => {
+                    const aVal = a.querySelector(`td:nth-child(${th.cellIndex + 1})`).textContent;
+                    const bVal = b.querySelector(`td:nth-child(${th.cellIndex + 1})`).textContent;
+                    const aNum = parseFloat(aVal);
+                    const bNum = parseFloat(bVal);
+                    if (!isNaN(aNum) && !isNaN(bNum)) {
+                        return dir ? bNum - aNum : aNum - bNum;
+                    }
+                    return dir ? bVal.localeCompare(aVal) : aVal.localeCompare(bVal);
+                });
+
+                rows.forEach(row => tbody.appendChild(row));
+            });
+        });
+    </script>
+</body>
+</html>
